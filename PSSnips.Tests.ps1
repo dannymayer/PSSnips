@@ -649,6 +649,67 @@ Describe 'Templates: Variable substitution' {
         $out = (& { Invoke-Snip -Name 'no-placeholder' } *>&1 | Out-String)
         $out | Should -Match 'plain42'
     }
+
+    It "Invoke-Snip prompts for a placeholder when its env var is unset (StrictMode regression)" {
+        Mock -ModuleName PSSnips -CommandName Read-Host -MockWith { 'prompted-value' }
+        Remove-Item Env:PSSNIPS_TEST_UNSET_VAR -ErrorAction SilentlyContinue
+        $outFile = Join-Path $script:TestRoot 'env-unset-output.txt'
+        New-Snip -Name 'env-unset-snip' -Language 'ps1' `
+            -Content "Set-Content '$outFile' -Value '{{PSSNIPS_TEST_UNSET_VAR}}' -Encoding UTF8" *>&1 | Out-Null
+        Invoke-Snip -Name 'env-unset-snip' *>&1 | Out-Null
+        try {
+            $outFile | Should -Exist
+            (Get-Content $outFile -Raw -Encoding UTF8).Trim() | Should -Be 'prompted-value'
+        } finally {
+            Remove-Item $outFile -Force -ErrorAction SilentlyContinue
+        }
+    }
+
+    It "Invoke-Snip uses inline default when env var is unset and prompt input is empty" {
+        Mock -ModuleName PSSnips -CommandName Read-Host -MockWith { '' }
+        Remove-Item Env:PSSNIPS_TEST_DEFAULT_VAR -ErrorAction SilentlyContinue
+        $outFile = Join-Path $script:TestRoot 'env-default-output.txt'
+        New-Snip -Name 'env-default-snip' -Language 'ps1' `
+            -Content "Set-Content '$outFile' -Value '{{PSSNIPS_TEST_DEFAULT_VAR:fallback42}}' -Encoding UTF8" *>&1 | Out-Null
+        Invoke-Snip -Name 'env-default-snip' *>&1 | Out-Null
+        try {
+            $outFile | Should -Exist
+            (Get-Content $outFile -Raw -Encoding UTF8).Trim() | Should -Be 'fallback42'
+        } finally {
+            Remove-Item $outFile -Force -ErrorAction SilentlyContinue
+        }
+    }
+
+    It "Invoke-Snip resolves a placeholder from its matching env var without prompting" {
+        $outFile = Join-Path $script:TestRoot 'env-set-output.txt'
+        New-Snip -Name 'env-set-snip' -Language 'ps1' `
+            -Content "Set-Content '$outFile' -Value '{{PSSNIPS_TEST_SET_VAR}}' -Encoding UTF8" *>&1 | Out-Null
+        $env:PSSNIPS_TEST_SET_VAR = 'from-env'
+        try {
+            Invoke-Snip -Name 'env-set-snip' *>&1 | Out-Null
+            $outFile | Should -Exist
+            (Get-Content $outFile -Raw -Encoding UTF8).Trim() | Should -Be 'from-env'
+        } finally {
+            Remove-Item Env:PSSNIPS_TEST_SET_VAR -ErrorAction SilentlyContinue
+            Remove-Item $outFile -Force -ErrorAction SilentlyContinue
+        }
+    }
+
+    It "New-SnipFromTemplate prompts for a placeholder when its env var is unset (StrictMode regression)" {
+        Mock -ModuleName PSSnips -CommandName Read-Host -MockWith { 'tpl-prompted' }
+        Remove-Item Env:PSSNIPS_TEST_TPL_VAR -ErrorAction SilentlyContinue
+        $tplDir = Join-Path $script:TestRoot 'templates'
+        New-Item -ItemType Directory -Path $tplDir -Force | Out-Null
+        $tplFile = Join-Path $tplDir 'env-unset-tpl.txt'
+        Set-Content -Path $tplFile -Value 'hello {{PSSNIPS_TEST_TPL_VAR}}' -Encoding UTF8
+        try {
+            New-SnipFromTemplate -Template 'env-unset-tpl' -Name 'from-tpl-snip' *>&1 | Out-Null
+            Show-Snip -Name 'from-tpl-snip' -PassThru | Should -Match 'hello tpl-prompted'
+        } finally {
+            Remove-Item $tplFile -Force -ErrorAction SilentlyContinue
+            Remove-Snip -Name 'from-tpl-snip' -Force *>&1 | Out-Null
+        }
+    }
 }
 
 # ─────────────────────────────────────────────────────────────────────────────
