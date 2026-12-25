@@ -1077,7 +1077,7 @@ function Invoke-Snip {
 
     foreach ($ph in $placeholders) {
         if (-not $resolvedVars.ContainsKey($ph)) {
-            $envVal = (Get-Item "env:$ph" -ErrorAction SilentlyContinue).Value
+            $envVal = [System.Environment]::GetEnvironmentVariable($ph)
             if ($envVal) {
                 $resolvedVars[$ph] = $envVal
             } elseif ($phDefaults.ContainsKey($ph) -and $phDefaults[$ph] -ne '') {

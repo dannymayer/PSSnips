@@ -176,7 +176,7 @@ spec:
     foreach ($k in $Variables.Keys) { $resolved[$k.ToUpper()] = $Variables[$k] }
     foreach ($ph in $placeholders) {
         if (-not $resolved.ContainsKey($ph)) {
-            $envVal = (Get-Item "env:$ph" -ErrorAction SilentlyContinue).Value
+            $envVal = [System.Environment]::GetEnvironmentVariable($ph)
             if ($envVal) {
                 $resolved[$ph] = $envVal
             } elseif ($phDefaults.ContainsKey($ph) -and $phDefaults[$ph] -ne '') {

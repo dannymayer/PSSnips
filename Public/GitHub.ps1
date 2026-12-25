@@ -441,7 +441,7 @@ function Invoke-Gist {
             if ($gistPlaceholders.Count -gt 0) {
                 $gistVarContent = Get-Content $tmp -Raw -Encoding UTF8
                 foreach ($ph in $gistPlaceholders) {
-                    $envVal = (Get-Item "env:$ph" -ErrorAction SilentlyContinue).Value
+                    $envVal = [System.Environment]::GetEnvironmentVariable($ph)
                     if ($envVal) {
                         $val = $envVal
                     } elseif ($gistPhDefaults.ContainsKey($ph) -and $gistPhDefaults[$ph] -ne '') {
